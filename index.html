@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Spin Cash Pro</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    
+    <style>
+        :root { --primary: #6366f1; --accent: #8b5cf6; --gold: #f59e0b; --bg: #f1f5f9; --text: #1e293b; --white: #ffffff; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 80px; user-select: none; }
+
+        /* Overlays (Ban & Maintenance) */
+        .fullscreen-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 9999; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 30px; }
+        .fullscreen-overlay i { font-size: 60px; margin-bottom: 20px; }
+        .fullscreen-overlay h2 { margin-bottom: 10px; color: var(--text); }
+        .fullscreen-overlay p { color: #64748b; margin-bottom: 20px; }
+
+        /* Header */
+        .header { background: linear-gradient(135deg, var(--primary), var(--accent)); padding: 20px 20px 110px; border-radius: 0 0 30px 30px; color: var(--white); box-shadow: 0 4px 20px rgba(99,102,241,0.3); }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; }
+        .user-pill { background: rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 20px; font-size: 13px; backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; }
+
+        /* Balance Card */
+        .balance-card { background: var(--white); width: 90%; margin: -90px auto 20px; padding: 20px; border-radius: 20px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.08); position: relative; z-index: 10; }
+        .bal-title { font-size: 14px; color: #64748b; }
+        .bal-amount { font-size: 40px; font-weight: 800; color: var(--text); margin: 5px 0; letter-spacing: -1px; }
+        .vip-badge { font-size: 12px; background: #e2e8f0; color: #64748b; padding: 4px 10px; border-radius: 10px; font-weight: bold; display: inline-block; }
+        .vip-active { background: #dcfce7; color: #166534; }
+
+        /* Timers */
+        .timer-box { margin-top: 15px; background: #f8fafc; padding: 10px; border-radius: 12px; border: 1px solid #e2e8f0; font-size: 13px; display: none; }
+        .t-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .t-lbl { font-weight: 600; color: #64748b; }
+        .t-val { font-weight: bold; color: var(--primary); }
+
+        /* Grid Menu */
+        .grid-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 15px; }
+        .grid-item { background: var(--white); padding: 15px 10px; border-radius: 15px; text-align: center; box-shadow: 0 3px 6px rgba(0,0,0,0.03); border: 1px solid #f8fafc; transition: transform 0.1s; cursor: pointer; }
+        .grid-item:active { transform: scale(0.95); }
+        .grid-icon { font-size: 24px; margin-bottom: 8px; display: block; }
+        .grid-text { font-size: 12px; font-weight: 600; color: #475569; }
+
+        /* Modals */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal.active { display: flex; animation: fadeIn 0.2s; }
+        .modal-content { background: var(--white); width: 92%; max-width: 400px; max-height: 85vh; overflow-y: auto; border-radius: 24px; padding: 25px; position: relative; animation: slideUp 0.3s; }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .close-btn { position: absolute; top: 15px; right: 15px; background: #f1f5f9; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: bold; color: #64748b; }
+
+        /* Form */
+        .inp { width: 100%; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 12px; outline: none; transition: 0.3s; }
+        .inp:focus { border-color: var(--primary); background: #fff; }
+        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 15px; }
+        
+        /* Feature Specific */
+        .pkg-card { background: #fff; padding: 15px; border-radius: 15px; margin-bottom: 15px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .pkg-btn { padding: 8px 15px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; color: white; background: var(--primary); font-size: 12px; }
+        .task-item { padding:12px; background:#f8fafc; border-radius:10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 25px; border-radius: 30px; font-size: 13px; z-index: 200; display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Maintenance Screen -->
+    <div id="maintenance-screen" class="fullscreen-overlay">
+        <i class="fas fa-tools" style="color:var(--primary)"></i>
+        <h2>Maintenance Mode</h2>
+        <p>অ্যাপ আপডেটের কাজ চলছে। দয়া করে কিছুক্ষণ পর চেষ্টা করুন।</p>
+    </div>
+
+    <!-- 2. Banned Screen -->
+    <div id="ban-screen" class="fullscreen-overlay">
+        <i class="fas fa-ban" style="color:#ef4444"></i>
+        <h2 style="color:#ef4444">Account Suspended</h2>
+        <p>আপনার একাউন্টটি ব্যান করা হয়েছে। অনুগ্রহ করে এডমিনের সাথে যোগাযোগ করুন।</p>
+        <button class="btn" style="background:#333; width:auto; padding:10px 30px;" onclick="auth.signOut(); location.reload()">লগআউট</button>
+    </div>
+
+    <!-- 3. Main App UI -->
+    <div class="header">
+        <div class="top-nav">
+            <div style="font-weight: 800; font-size: 20px;"><i class="fas fa-crown"></i> Spin Cash</div>
+            <div class="user-pill" onclick="openModal('profile-modal')"><i class="fas fa-user"></i> প্রোফাইল</div>
+        </div>
+    </div>
+
+    <div class="balance-card">
+        <div class="bal-title">বর্তমান ব্যালেন্স</div>
+        <div class="bal-amount">৳<span id="balance">0.00</span></div>
+        <span id="user-plan-badge" class="vip-badge">ফ্রি মেম্বার</span>
+
+        <div class="timer-box" id="timer-area">
+            <div class="t-row">
+                <span class="t-lbl">বোনাস টাইমার:</span>
+                <span class="t-val" id="claim-timer">00:00:00</span>
+            </div>
+            <div class="t-row">
+                <span class="t-lbl">প্যাকেজ মেয়াদ:</span>
+                <span class="t-val" id="expiry-timer" style="color:#ef4444">...</span>
+            </div>
+        </div>
+
+        <div style="margin-top:15px;">
+            <button onclick="claimDaily()" id="daily-claim-btn" style="background:var(--gold); border:none; color:white; padding:10px 25px; border-radius:25px; font-size:13px; cursor:pointer; display:none; font-weight:bold; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);">🎁 বোনাস নিন</button>
+        </div>
+    </div>
+
+    <div class="grid-container">
+        <div class="grid-item" onclick="openModal('vip-modal'); loadPackages()">
+            <i class="fas fa-gem grid-icon" style="color: #8b5cf6;"></i><span class="grid-text">প্যাকেজ</span>
+        </div>
+        <div class="grid-item" onclick="openModal('refer-modal')">
+            <i class="fas fa-users grid-icon" style="color: #ec4899;"></i><span class="grid-text">রেফার</span>
+        </div>
+        <div class="grid-item" onclick="openModal('task-modal'); loadTasks();">
+            <i class="fas fa-list-check grid-icon" style="color: #f59e0b;"></i><span class="grid-text">টাস্ক</span>
+        </div>
+        <div class="grid-item" onclick="openModal('deposit-modal')">
+            <i class="fas fa-money-bill-wave grid-icon" style="color: #14b8a6;"></i><span class="grid-text">ডিপোজিট</span>
+        </div>
+        <div class="grid-item" onclick="openModal('leaderboard-modal'); loadLeaderboard();">
+            <i class="fas fa-trophy grid-icon" style="color: #eab308;"></i><span class="grid-text">লিডারবোর্ড</span>
+        </div>
+        <div class="grid-item" onclick="openSpinModal()">
+            <i class="fas fa-dharmachakra grid-icon" style="color: #6366f1;"></i><span class="grid-text">স্পিন</span>
+        </div>
+        <div class="grid-item" onclick="openModal('withdraw-modal')">
+            <i class="fas fa-wallet grid-icon" style="color: #0ea5e9;"></i><span class="grid-text">উত্তোলন</span>
+        </div>
+        <div class="grid-item" onclick="openModal('gift-modal')">
+            <i class="fas fa-gift grid-icon" style="color: #ef4444;"></i><span class="grid-text">গিফট কোড</span>
+        </div>
+        <div class="grid-item" onclick="contactAdmin()">
+            <i class="fab fa-telegram-plane grid-icon" style="color: #3b82f6;"></i><span class="grid-text">হেল্প</span>
+        </div>
+    </div>
+
+    <!-- === MODALS === -->
+
+    <!-- Auth Modal -->
+    <div class="modal active" id="auth-modal" style="z-index: 2000;">
+        <div class="modal-content" style="text-align: center;">
+            <h2 style="color:var(--primary); margin-bottom: 20px;">স্বাগতম</h2>
+            <div id="login-form">
+                <input type="email" id="l-email" class="inp" placeholder="আপনার ইমেইল">
+                <input type="password" id="l-pass" class="inp" placeholder="পাসওয়ার্ড">
+                <button class="btn" onclick="login()">লগইন করুন</button>
+                <p style="margin-top:15px; font-size:13px;">একাউন্ট নেই? <span onclick="toggleAuth('reg')" style="color:var(--primary); font-weight:bold; cursor:pointer;">রেজিস্টার করুন</span></p>
+            </div>
+            <div id="reg-form" style="display:none;">
+                <input type="email" id="r-email" class="inp" placeholder="ইমেইল দিন">
+                <input type="password" id="r-pass" class="inp" placeholder="পাসওয়ার্ড (৬+ সংখ্যা)">
+                <input type="text" id="r-ref" class="inp" placeholder="রেফার কোড (যদি থাকে)">
+                <button class="btn" onclick="register()">রেজিস্টার করুন</button>
+                <p style="margin-top:15px; font-size:13px;">একাউন্ট আছে? <span onclick="toggleAuth('login')" style="color:var(--primary); font-weight:bold; cursor:pointer;">লগইন করুন</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deposit Modal -->
+    <div class="modal" id="deposit-modal">
+        <div class="modal-content">
+            <div class="close-btn" onclick="closeModal('deposit-modal')">×</div>
+            <h3>💰 ডিপোজিট করুন</h3>
+            <div style="background:#f0f9ff; padding:15px; border-radius:10px; margin:15px 0; font-size:13px; border:1px solid #bae6fd;">
+                <b>Bkash:</b> <span id="adm-bkash" style="color:#d946ef; user-select:text;">...</span><br>
+                <b>Nagad:</b> <span id="adm-nagad" style="color:#f97316; user-select:text;">...</span>
+            </div>
+            <select id="dep-method" class="inp">
+                <option value="">মেথড সিলেক্ট করুন</option>
+                <option value="Bkash">Bkash</option>
+                <option value="Nagad">Nagad</option>
+            </select>
+            <input id="dep-amount" type="number" class="inp" placeholder="টাকার পরিমাণ">
+            <input id="dep-sender" class="inp" placeholder="যে নাম্বার থেকে পাঠিয়েছেন">
+            <button class="btn" onclick="submitDeposit()">রিকুয়েস্ট পাঠান</button>
+        </div>
+    </div>
+
+    <!-- Withdraw Modal -->
+    <div class="modal" id="withdraw-modal">
+        <div class="modal-content">
+            <div class="close-btn" onclick="closeModal('withdraw-modal')">×</div>
+            <h3>উত্তোলন</h3>
+            <p style="font-size:12px; margin-bottom:10px; color:#666;">
+                মিনিমাম: ৳<span id="lim-min">50</span> | ম্যাক্স: ৳<span id="lim-max">5000</span>
+            </p>
+            <select id="w-method" class="inp">
+                <option value="Bkash">Bkash</option>
+                <option value="Nagad">Nagad</option>
+            </select>
+            <input id="w-num" class="inp" placeholder="আপনার নাম্বার">
+            <input id="w-amount" class="inp" placeholder="টাকার পরিমাণ">
+            <button class="btn" onclick="withdraw()">সাবমিট</button>
+        </div>
+    </div>
+
+    <!-- Task Modal -->
+    <div class="modal" id="task-modal">
+        <div class="modal-content">
+            <div class="close-btn" onclick="closeModal('task-modal')">×</div>
+            <h3>📋 টাস্ক লিস্ট</h3>
+            <div id="task-list" style="margin-top:15px;">লোড হচ্ছে...</div>
+        </div>
+    </div>
+
+    <!-- Packages Modal -->
+    <div class="modal" id="vip-modal">
+        <div class="modal-content">
+            <div class="close-btn" onclick="closeModal('vip-modal')">×</div>
+            <h3>🚀 VIP প্যাকেজ</h3>
+            <div id="vip-list" style="margin-top:15px;">লোড হচ্ছে...</div>
+        </div>
+    </div>
+    
+    <!-- Spin Modal -->
+    <div class="modal" id="spin-modal">
+        <div class="modal-content" style="text-align:center;">
+            <div class="close-btn" onclick="closeModal('spin-modal')">×</div>
+            <h3>লাকি স্পিন</h3>
+            <h1 style="font-size:60px; margin:20px;">🎡</h1>
+            <p style="margin-bottom:15px; color:#666;">আজকের বাকি স্পিন: <b id="spins-left" style="color:var(--primary)">0</b></p>
+            <button class="btn" onclick="doSpin()">স্পিন করুন</button>
+        </div>
+    </div>
+    
+    <!-- Gift Code Modal -->
+    <div class="modal" id="gift-modal">
+        <div class="modal-content">
+            <div class="close-btn" onclick="closeModal('gift-modal')">×</div>
+            <h3>🎁 গিফট কোড</h3>
+            <p style="font-size:12px; color:#666; margin-bottom:10px;">কোডটি একবারই ব্যবহার করা যাবে।</p>
+            <input id="redeem-code" class="inp" placeholder="এখানে কোড লিখুন">
+            <button class="btn" onclick="redeemGift()">Redeem Code</button>
+        </div>
+    </div>
+    
+    <!-- Refer Modal -->
+    <div class="modal" id="refer-modal">
+        <div class="modal-content" style="text-align:center;">
+            <div class="close-btn" onclick="closeModal('refer-modal')">×</div>
+            <h3>রেফার করুন</h3>
+            <div style="background:#f1f5f9; padding:15px; border-radius:10px; margin:15px 0;">
+                <h2 id="my-ref-code" style="color:var(--primary); letter-spacing:2px;">...</h2>
+            </div>
+            <p>প্রতি একটিভ রেফারে বোনাস: ৳<span id="ref-bonus-display">0</span></p>
+        </div>
+    </div>
+    
+    <!-- Leaderboard Modal -->
+    <div class="modal" id="leaderboard-modal">
+        <div class="modal-content">
+            <div class="close-btn" onclick="closeModal('leaderboard-modal')">×</div>
+            <h3>🏆 লিডারবোর্ড</h3>
+            <div id="lb-list" style="margin-top:10px;">Loading...</div>
+        </div>
+    </div>
+    
+    <!-- Profile Modal -->
+    <div class="modal" id="profile-modal">
+        <div class="modal-content" style="text-align:center;">
+            <div class="close-btn" onclick="closeModal('profile-modal')">×</div>
+            <i class="fas fa-user-circle" style="font-size:50px; color:#cbd5e1; margin-bottom:10px;"></i>
+            <h3 id="p-email">User</h3>
+            <p id="p-uid" style="font-size:11px; margin:5px 0 20px; color:#94a3b8; background:#f1f5f9; padding:5px; border-radius:5px;">UID</p>
+            <button class="btn" style="background:#ef4444" onclick="auth.signOut()">লগআউট</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">Message</div>
+
+    <script>
+        // ==========================================
+        // CONFIGURATION (অবশ্যই আগের মত আপনার কনফিগ বসাবেন)
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCsW1PnScCQXe_YTHfSDsheKkiNcUMWGZQ",
+            authDomain: "dayfighter-e7d8e.firebaseapp.com",
+            databaseURL: "https://dayfighter-e7d8e-default-rtdb.firebaseio.com",
+            projectId: "dayfighter-e7d8e",
+            storageBucket: "dayfighter-e7d8e.firebasestorage.app",
+            messagingSenderId: "440554211614",
+            appId: "1:440554211614:web:93eaff414ac41d7cb4210f"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let currentUser = null;
+        let userData = {};
+        let settings = {};
+        let timerInterval = null;
+
+        // AUTH & REALTIME DATA
+        auth.onAuthStateChanged(user => {
+            if(user){
+                currentUser = user;
+                closeModal('auth-modal');
+                document.getElementById('p-email').innerText = user.email;
+                document.getElementById('p-uid').innerText = user.uid;
+                
+                // 1. Settings (Maintenance & Payment Numbers)
+                db.collection('settings').doc('config').onSnapshot(d => {
+                    if(d.exists) {
+                        settings = d.data();
+                        
+                        // Maintenance Check
+                        if(settings.site_active === false) document.getElementById('maintenance-screen').style.display = 'flex';
+                        else document.getElementById('maintenance-screen').style.display = 'none';
+
+                        // Payment Info
+                        document.getElementById('adm-bkash').innerText = settings.bkash_number || "Not Set";
+                        document.getElementById('adm-nagad').innerText = settings.nagad_number || "Not Set";
+                        document.getElementById('lim-min').innerText = settings.min_withdraw || 50;
+                        document.getElementById('lim-max').innerText = settings.max_withdraw || 5000;
+                        document.getElementById('ref-bonus-display').innerText = settings.ref_bonus || 0;
+                    }
+                });
+
+                // 2. User Data (Ban Check & Balance)
+                db.collection('users').doc(user.uid).onSnapshot(async doc => {
+                    if(doc.exists){
+                        userData = doc.data();
+
+                        // BAN CHECK
+                        if(userData.isBanned === true) {
+                            document.getElementById('ban-screen').style.display = 'flex';
+                            return; // Stop other executions
+                        } else {
+                            document.getElementById('ban-screen').style.display = 'none';
+                        }
+
+                        // Balance Update
+                        document.getElementById('balance').innerText = (userData.balance || 0).toFixed(2);
+                        
+                        // Refer Code
+                        if (!userData.referCode) {
+                            await db.collection('users').doc(user.uid).update({ referCode: user.uid.substring(0,6).toUpperCase() });
+                        }
+                        document.getElementById('my-ref-code').innerText = userData.referCode || "...";
+
+                        // VIP & Timers
+                        if(userData.isActive && userData.planName) {
+                            document.getElementById('user-plan-badge').innerText = userData.planName;
+                            document.getElementById('user-plan-badge').className = 'vip-badge vip-active';
+                            document.getElementById('timer-area').style.display = 'block';
+                            startTimers();
+                        } else {
+                            document.getElementById('user-plan-badge').innerText = "ফ্রি মেম্বার";
+                            document.getElementById('user-plan-badge').className = 'vip-badge';
+                            document.getElementById('timer-area').style.display = 'none';
+                        }
+                    } else {
+                        auth.signOut(); // Security logout
+                    }
+                });
+
+            } else {
+                currentUser = null;
+                openModal('auth-modal');
+                if(timerInterval) clearInterval(timerInterval);
+            }
+        });
+
+        // TIMERS (Claim & Expiry)
+        function startTimers() {
+            if(timerInterval) clearInterval(timerInterval);
+            
+            const update = () => {
+                const now = new Date();
+                
+                // Claim Timer (24 Hours)
+                const lastClaim = userData.lastClaim ? userData.lastClaim.toDate() : new Date(0);
+                const nextClaim = new Date(lastClaim.getTime() + 24 * 60 * 60 * 1000);
+                const diffClaim = nextClaim - now;
+                
+                if(diffClaim <= 0) {
+                    document.getElementById('claim-timer').innerText = "Ready!";
+                    document.getElementById('daily-claim-btn').style.display = 'block';
+                } else {
+                    document.getElementById('daily-claim-btn').style.display = 'none';
+                    const h = Math.floor((diffClaim % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const m = Math.floor((diffClaim % (1000 * 60 * 60)) / (1000 * 60));
+                    document.getElementById('claim-timer').innerText = `${h}h ${m}m`;
+                }
+
+                // Package Expiry
+                if(userData.planStartDate && userData.planDuration) {
+                    const startDate = userData.planStartDate.toDate();
+                    const expiryDate = new Date(startDate.getTime() + (userData.planDuration * 24 * 60 * 60 * 1000));
+                    const diffExp = expiryDate - now;
+
+                    if(diffExp <= 0) {
+                        document.getElementById('expiry-timer').innerText = "Expired";
+                    } else {
+                        const d = Math.floor(diffExp / (1000 * 60 * 60 * 24));
+                        document.getElementById('expiry-timer').innerText = `${d} দিন বাকি`;
+                    }
+                }
+            };
+            update();
+            timerInterval = setInterval(update, 1000);
+        }
+
+        // DAILY CLAIM
+        async function claimDaily() {
+            if(!userData.isActive) return showToast("প্যাকেজ একটিভ নেই");
+            try {
+                await db.collection('users').doc(currentUser.uid).update({
+                    balance: firebase.firestore.FieldValue.increment(userData.dailyIncome),
+                    lastClaim: new Date()
+                });
+                showToast("বোনাস সফলভাবে ক্লেইম করা হয়েছে!");
+            } catch(e) { showToast("সমস্যা হয়েছে"); }
+        }
+
+        // AUTH FUNCTIONS
+        async function login() {
+            const e = document.getElementById('l-email').value;
+            const p = document.getElementById('l-pass').value;
+            if (!e || !p) return showToast("ইমেইল এবং পাসওয়ার্ড দিন");
+            try { await auth.signInWithEmailAndPassword(e, p); } catch (er) { showToast(er.message); }
+        }
+
+        async function register() {
+            const e = document.getElementById('r-email').value;
+            const p = document.getElementById('r-pass').value;
+            const ref = document.getElementById('r-ref').value;
+            if (!e || !p) return showToast("ইমেইল এবং পাসওয়ার্ড দিন");
+            try {
+                const cred = await auth.createUserWithEmailAndPassword(e, p);
+                await db.collection('users').doc(cred.user.uid).set({
+                    email: e, balance: 0, referCode: cred.user.uid.substring(0, 6).toUpperCase(),
+                    referredBy: ref || null, isActive: false, isBanned: false,
+                    joined: new Date(), redeemed_codes: [], completed_tasks: []
+                });
+                if (ref && settings.site_active !== false) giveRefBonus(ref);
+            } catch (er) { showToast(er.message); }
+        }
+
+        async function giveRefBonus(code) {
+            const r = await db.collection('users').where('referCode', '==', code).get();
+            if (!r.empty) db.collection('users').doc(r.docs[0].id).update({
+                balance: firebase.firestore.FieldValue.increment(settings.ref_bonus || 0)
+            });
+        }
+
+        // FEATURES
+        async function submitDeposit() {
+            const m = document.getElementById('dep-method').value;
+            const a = parseFloat(document.getElementById('dep-amount').value);
+            const s = document.getElementById('dep-sender').value;
+            if(!a || !s) return showToast("সব তথ্য দিন");
+            await db.collection('deposits').add({uid: currentUser.uid, email: currentUser.email, method: m, amount: a, sender: s, status: 'pending', date: new Date()});
+            showToast("রিকুয়েস্ট পাঠানো হয়েছে!"); closeModal('deposit-modal');
+        }
+
+        async function withdraw() {
+            const m = document.getElementById('w-method').value;
+            const a = parseFloat(document.getElementById('w-amount').value);
+            const n = document.getElementById('w-num').value;
+            if(!a || !n) return showToast("সব তথ্য দিন");
+            if(userData.balance < a) return showToast("ব্যালেন্স নেই");
+            
+            await db.collection('users').doc(currentUser.uid).update({balance: firebase.firestore.FieldValue.increment(-a)});
+            await db.collection('withdrawals').add({uid: currentUser.uid, amount: a, method: m, number: n, status: 'pending', date: new Date()});
+            showToast("উত্তোলন রিকুয়েস্ট সফল!"); closeModal('withdraw-modal');
+        }
+
+        function loadTasks(){
+            db.collection('tasks').get().then(s => {
+                let h = "";
+                s.forEach(d => {
+                    if(!userData.completed_tasks?.includes(d.id)) {
+                        h += `<div class="task-item"><div><b>${d.data().title}</b><br><small>৳${d.data().reward}</small></div><button class="pkg-btn" onclick="doTask('${d.id}',${d.data().reward},'${d.data().link}')">Start</button></div>`;
+                    }
+                });
+                document.getElementById('task-list').innerHTML = h || "কোনো কাজ নেই";
+            });
+        }
+
+        async function doTask(id, reward, link) {
+            if(link) window.open(link, '_blank');
+            showToast("যাচাই করা হচ্ছে...");
+            setTimeout(async () => {
+                await db.collection('users').doc(currentUser.uid).update({
+                    balance: firebase.firestore.FieldValue.increment(reward),
+                    completed_tasks: firebase.firestore.FieldValue.arrayUnion(id)
+                });
+                showToast("টাকা যোগ হয়েছে!"); closeModal('task-modal');
+            }, 5000);
+        }
+
+        function openSpinModal() {
+            if(!userData.isActive) return showToast("VIP মেম্বারশিপ প্রয়োজন!");
+            const today = new Date().toDateString();
+            const last = userData.lastSpinDate ? userData.lastSpinDate.toDate().toDateString() : "";
+            document.getElementById('spins-left').innerText = (today === last) ? 0 : 1;
+            openModal('spin-modal');
+        }
+
+        async function doSpin() {
+            if(!userData.isActive) return showToast("VIP মেম্বারশিপ প্রয়োজন!");
+            const today = new Date().toDateString();
+            const last = userData.lastSpinDate ? userData.lastSpinDate.toDate().toDateString() : "";
+            if(today === last) return showToast("আজকের স্পিন শেষ!");
+            
+            const r = Math.floor(Math.random() * 10) + 5;
+            await db.collection('users').doc(currentUser.uid).update({balance: firebase.firestore.FieldValue.increment(r), lastSpinDate: new Date()});
+            document.getElementById('spins-left').innerText = 0;
+            showToast(`জিতেছেন ৳${r}`);
+        }
+
+        function loadPackages() {
+            db.collection('packages').get().then(s => {
+                let h = "";
+                s.forEach(d => {
+                    let p=d.data();
+                    let btn = (userData.isActive && userData.planName === p.name) ? "Active" : "Buy";
+                    h += `<div class="pkg-card"><div><b>${p.name}</b><br><small>৳${p.price} | আয়: ৳${p.daily_income}/দিন</small></div><button class="pkg-btn" onclick="buyPackage('${p.name}',${p.price},${p.daily_income},${p.duration})">${btn}</button></div>`;
+                });
+                document.getElementById('vip-list').innerHTML = h;
+            });
+        }
+
+        async function buyPackage(name, price, income, dur) {
+            if(userData.balance < price) return showToast("ব্যালেন্স নেই!");
+            if(confirm("প্যাকেজটি কিনবেন?")) {
+                await db.collection('users').doc(currentUser.uid).update({
+                    balance: firebase.firestore.FieldValue.increment(-price),
+                    planName: name, dailyIncome: income, isActive: true,
+                    planStartDate: new Date(), planDuration: dur, lastClaim: new Date(0)
+                });
+                if(!userData.isActive && userData.referredBy) giveRefBonus(userData.referredBy);
+                showToast("সফল!"); closeModal('vip-modal');
+            }
+        }
+
+        async function redeemGift() {
+            const c = document.getElementById('redeem-code').value.trim();
+            if(userData.redeemed_codes?.includes(c)) return showToast("ইতিমধ্যে ব্যবহার করেছেন!");
+            const d = await db.collection('gift_codes').doc(c).get();
+            if(d.exists && d.data().used < d.data().limit) {
+                await db.collection('users').doc(currentUser.uid).update({
+                    balance: firebase.firestore.FieldValue.increment(d.data().amount),
+                    redeemed_codes: firebase.firestore.FieldValue.arrayUnion(c)
+                });
+                await db.collection('gift_codes').doc(c).update({used: firebase.firestore.FieldValue.increment(1)});
+                showToast("সফল!"); closeModal('gift-modal');
+            } else showToast("ভুল বা মেয়াদোত্তীর্ণ কোড");
+        }
+
+        // UTILS
+        function openModal(id){ document.getElementById(id).classList.add('active'); }
+        function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+        function showToast(m){ const t=document.getElementById('toast'); t.innerText=m; t.style.display='block'; setTimeout(()=>t.style.display='none',3000); }
+        function toggleAuth(t){ document.getElementById('login-form').style.display=t=='login'?'block':'none'; document.getElementById('reg-form').style.display=t=='reg'?'block':'none'; }
+        function loadLeaderboard() { db.collection('users').orderBy('balance','desc').limit(10).get().then(s=>{ let h=''; let r=1; s.forEach(d=>{ h+=`<div style="display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #eee"><span>#${r++} ${d.data().email.split('@')[0]}</span><b>৳${Math.floor(d.data().balance)}</b></div>` }); document.getElementById('lb-list').innerHTML=h; }) }
+        function contactAdmin() { window.open(settings.telegram || '#', '_blank'); }
+
+    </script>
+</body>
+</html>
